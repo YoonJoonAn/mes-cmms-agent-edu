@@ -97,6 +97,7 @@ table.cmp{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
 .lv-sub{color:var(--mut);font-size:13px;margin:0 0 10px}
 .lv-h3{font-size:14px;margin:16px 0 4px}
 .lv-msg{border-radius:8px;padding:10px 14px;margin:8px 0;font-size:14px;background:var(--warn);color:var(--warn-tx)}
+.lv-msg.info{background:var(--soft);color:var(--tx)}
 .lv-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
 .lv-card{background:var(--soft);border-radius:10px;padding:10px 12px}
 .lv-card .k{font-size:12px;color:var(--mut)}
@@ -474,6 +475,97 @@ document.addEventListener('click', e=>{
 /* ===== 실시간 PLC 그래프 (python run.py 로 실행했을 때만 데이터가 나옵니다) ===== */
 let liveTimer = null, liveBusy = false;
 const LV = id => document.getElementById(id);
+
+/* ===== 브라우저 안의 가상 데이터 (파이썬 서버 없이 열었을 때 자동으로 사용) =====
+   sim/fake_plc.py, sim/collector.py, sim/cmms.py 의 동작을 같은 규칙으로 흉내 낸 것입니다.
+   파이썬 수집 프로그램을 거치지 않으므로, 실제 수집 구조는 python run.py 로 실행해서 확인합니다. */
+let liveMode = null;   // 'api' = 파이썬 서버에서 받은 데이터 / 'sim' = 브라우저 안의 가상 데이터
+const SIM = { PM: 50000, JIT: 0.40, STREAK: 5, COOL: 120, START: 44000, SPT: 10 };
+const SIM_STATE = ['정지', '가동', '고장'];
+let sim = null;
+function simGauss(m, sd) { let u = 0; while (!u) u = Math.random(); const v = Math.random(); return m + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+function simIso(ms) {
+  const d = new Date(ms), p = (n, l) => String(n).padStart(l || 2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + '.' + p(d.getMilliseconds(), 3);
+}
+function simInit() {
+  sim = { vt: 0, count: SIM.START - 3000, state: 0, until: 2000, win: [], streak: 0, last: 0, okCur: 0, orders: [], nextId: 1,
+          hist: { '용접전류': [], '전류흔들림': [], '누적타점': [] } };
+  const now = Date.now();
+  for (let i = 60; i >= 1; i--) simTick(now - i * 1000);     // 그래프가 비어 보이지 않도록 지난 1분을 미리 채움
+}
+function simStep(s) {                                          // 0.2초 한 번의 설비 동작
+  s.vt += 200;
+  if (s.vt >= s.until) {
+    if (s.state === 1) { s.state = Math.random() < 0.1 ? 2 : 0; s.until = s.vt + 5000 + Math.random() * 3000; }
+    else { s.state = 1; s.until = s.vt + 40000 + Math.random() * 20000; }
+  }
+  const wear = Math.min(1, Math.max(0, (s.count - 40000) / 12000));   // 전극 마모: 4만 타점 이후 흔들림 증가
+  const sd = 0.10 + 0.50 * wear;
+  let cur = 0;
+  if (s.state === 1) {
+    s.count = (s.count + SIM.SPT) & 0xFFFF;
+    cur = simGauss(10, sd);
+    if (Math.random() < 0.003) cur += 4;                       // 가끔 튀는 값(잡음)
+  }
+  return Math.floor(Math.max(0, cur) * 100) / 100;
+}
+function simPush(s, name, row, ts) {
+  const a = s.hist[name]; a.push(row);
+  const cut = simIso(ts - 180000);
+  while (a.length && a[0][0] < cut) a.shift();
+}
+function simTick(ts) {
+  const s = sim; ts = ts || Date.now();
+  let cur = 0;
+  for (let i = 0; i < 5; i++) cur = simStep(s);               // 수집은 1초마다, 설비는 0.2초마다 바뀜
+  const count = s.count, state = s.state, ok = cur <= 13.5, iso = simIso(ts);
+  if (count < s.last) { s.win = []; s.streak = 0; }           // 타점 카운터가 0으로 돌아감 = 전극 교체
+  s.last = count;
+  if (ok) s.okCur = cur;
+  if (state === 1 && ok && cur > 1.0) { s.win.push(cur); if (s.win.length > 30) s.win.shift(); }
+  let jit = null;
+  if (s.win.length >= 10) {
+    const m = s.win.reduce((a, b) => a + b, 0) / s.win.length;
+    jit = Math.sqrt(s.win.reduce((a, b) => a + (b - m) * (b - m), 0) / s.win.length);
+  }
+  s.streak = (jit !== null && jit > SIM.JIT) ? s.streak + 1 : 0;
+  simPush(s, '용접전류', [iso, cur, ok ? 'OK' : 'RANGE_ERR'], ts);
+  simPush(s, '누적타점', [iso, count, 'OK'], ts);
+  if (jit !== null) simPush(s, '전류흔들림', [iso, Math.round(jit * 1000) / 1000, 'OK'], ts);
+  simRules(s, ts, count, jit);
+  return {
+    sim: true, has_data: true, age: 0, pm_limit: SIM.PM, jitter_limit: SIM.JIT,
+    latest: { '용접전류': s.okCur, '누적타점': count, '설비상태': state, '전류흔들림': jit, '상태이름': SIM_STATE[state] },
+    history: { '용접전류': s.hist['용접전류'].slice(), '전류흔들림': s.hist['전류흔들림'].slice(), '누적타점': s.hist['누적타점'].slice() },
+    orders: s.orders.slice().reverse().slice(0, 8)
+  };
+}
+function simRules(s, ts, count, jit) {                         // CMMS 규칙: 예방보전(타점) + 이상 징후(흔들림)
+  const open = k => s.orders.some(o => o.kind === k && o.status === '대기');
+  const recent = k => {
+    const c = s.orders.filter(o => o.kind === k && o.status !== '대기' && o.done_ts);
+    return c.length ? ts - Math.max.apply(null, c.map(o => o.done_ts)) < SIM.COOL * 1000 : false;
+  };
+  const make = (kind, title, reason) => s.orders.push({ id: s.nextId++, created_at: simIso(ts), kind: kind, equipment: '용접기 3호기', title: title, reason: reason, status: '대기', completed_at: null });
+  let pmOpen = open('PM');
+  if (count >= SIM.PM && !pmOpen) { make('PM', '전극 교체 (예방보전)', '누적 타점 ' + count + '회가 기준 ' + SIM.PM + '회에 도달'); pmOpen = true; }
+  if (s.streak >= SIM.STREAK && !pmOpen && !open('CHECK') && !recent('CHECK')) {
+    make('CHECK', '전극 상태 점검 (이상 징후)', '전류 흔들림 ' + jit.toFixed(2) + ' kA가 기준 ' + SIM.JIT.toFixed(2) + ' kA를 ' + s.streak + '초 연속 넘음');
+  }
+}
+function simComplete(id) {
+  const s = sim, o = s && s.orders.find(x => x.id === id);
+  if (!o || o.status !== '대기') return;
+  const now = Date.now();
+  o.status = '완료'; o.completed_at = simIso(now); o.done_ts = now;
+  if (o.kind === 'PM') {
+    s.count = 0;                                               // 전극 교체 후 타점 카운터 초기화
+    s.orders.forEach(x => { if (x.kind === 'CHECK' && x.status === '대기') { x.status = '완료'; x.completed_at = simIso(now); x.done_ts = now; x.reason += ' (전극 교체로 종결)'; } });
+  }
+}
+function simReset() { if (!sim) return; sim.count = SIM.START; sim.orders = []; }
+
 function liveVisible(on) {
   LV('live').style.display = on ? '' : 'none';
   if (on && !liveTimer) { liveTick(); liveTimer = setInterval(liveTick, 1000); }
@@ -483,13 +575,25 @@ async function liveTick() {
   if (liveBusy) return;
   liveBusy = true;
   try {
-    const r = await fetch('/api/live', { cache: 'no-store' });
-    if (!r.ok) throw new Error('http ' + r.status);
-    renderLive(await r.json());
-  } catch (e) { renderOffline(); }
+    if (liveMode !== 'sim') {
+      try {
+        const r = await fetch('/api/live', { cache: 'no-store' });
+        if (!r.ok) throw new Error('http ' + r.status);
+        const d = await r.json();
+        liveMode = 'api';
+        renderLive(d);
+        liveBusy = false;
+        return;
+      } catch (e) {
+        if (liveMode === 'api') { renderOffline(); liveBusy = false; return; }   // 서버를 쓰던 중 끊김
+        liveMode = 'sim'; simInit();                                              // 서버가 없음 → 브라우저 안의 가상 데이터
+      }
+    }
+    renderLive(simTick());
+  } catch (e2) { renderOffline(); }
   liveBusy = false;
 }
-function msg(text) { const m = LV('lvMsg'); if (text) { m.style.display = ''; m.innerHTML = text; } else m.style.display = 'none'; }
+function msg(text, info) { const m = LV('lvMsg'); if (text) { m.style.display = ''; m.className = 'lv-msg' + (info ? ' info' : ''); m.innerHTML = text; } else m.style.display = 'none'; }
 function renderOffline() {
   msg('실시간 데이터가 없습니다. 터미널에서 <b>python run.py</b> 를 실행하면 이 화면이 자동으로 열리고 그래프가 나옵니다. (html 파일만 직접 열면 그래프가 나오지 않습니다)');
   LV('lvCards').innerHTML = '';
@@ -499,7 +603,7 @@ const STC = { '가동': '#1f9d55', '정지': '#6b7385', '고장': '#d64545' };
 function card(k, v, u, n) { return '<div class="lv-card"><div class="k">' + k + '</div><div class="v">' + v + (u ? '<span class="u">' + u + '</span>' : '') + '</div>' + (n || '') + '</div>'; }
 function renderLive(d) {
   if (!d.has_data) { msg('수집을 시작하는 중입니다. 잠시만 기다려 주세요.'); return; }
-  if (d.age > 5) msg('수집 끊김 의심: 마지막 데이터가 ' + d.age.toFixed(0) + '초 전입니다. (PLC 또는 수집 프로그램 확인)'); else msg('');
+  if (d.age > 5) msg('수집 끊김 의심: 마지막 데이터가 ' + d.age.toFixed(0) + '초 전입니다. (PLC 또는 수집 프로그램 확인)'); else if (d.sim) msg('<b>브라우저 안의 가상 데이터</b>로 동작 중입니다. 파이썬 수집 프로그램을 거치지 않는 화면용 흉내입니다. 실제 수집 구조(가상 PLC → 수집 프로그램 → DB)는 <b>python run.py</b> 로 실행하면 볼 수 있습니다.', true); else msg('');
   const L = d.latest, cnt = L['누적타점'] || 0, jit = L['전류흔들림'];
   const pct = Math.min(100, cnt / d.pm_limit * 100);
   const jc = (jit != null && jit > d.jitter_limit) ? 'color:var(--warn-tx)' : '';
@@ -512,12 +616,14 @@ function renderLive(d) {
   drawLine(LV('chCur'), H['용접전류'] || [], { min: 0, max: 14, band: [9, 11] });
   drawLine(LV('chJit'), H['전류흔들림'] || [], { min: 0, max: 0.8, line: d.jitter_limit, lineLabel: '경고 ' + d.jitter_limit.toFixed(2) });
   drawLine(LV('chCnt'), H['누적타점'] || [], { line: d.pm_limit, lineLabel: '교체 기준 ' + d.pm_limit.toLocaleString() });
-  LV('lvOrders').innerHTML = d.orders.length ? d.orders.map(o => {
+  const ordHtml = d.orders.length ? d.orders.map(o => {
     const wait = o.status === '대기';
     return '<tr><td>' + o.id + '</td><td>' + o.created_at.replace('T', ' ').slice(11, 19) + '</td><td>' + o.title + '</td><td>' + o.reason + '</td>'
       + '<td><span class="badge ' + (wait ? 'b-wait' : 'b-done') + '">' + o.status + '</span></td>'
       + '<td>' + (wait ? '<button class="mini" data-complete="' + o.id + '">완료 처리</button>' : '') + '</td></tr>';
   }).join('') : '<tr><td colspan="6" style="color:var(--mut)">아직 오더가 없습니다. 기준에 도달하면 자동으로 만들어집니다.</td></tr>';
+  // 내용이 바뀔 때만 다시 그린다 (1초마다 다시 그리면 버튼을 누르는 순간 클릭이 사라질 수 있음)
+  if (LV('lvOrders').dataset.h !== ordHtml) { LV('lvOrders').innerHTML = ordHtml; LV('lvOrders').dataset.h = ordHtml; }
 }
 function drawLine(cv, pts, o) {
   const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
@@ -562,8 +668,8 @@ function drawLine(cv, pts, o) {
 }
 document.addEventListener('click', async e => {
   const cb = e.target.closest('[data-complete]');
-  if (cb) { cb.disabled = true; try { await fetch('/api/orders/' + cb.dataset.complete + '/complete', { method: 'POST' }); } catch (_) { } liveTick(); return; }
-  if (e.target.closest('[data-demo-reset]')) { try { await fetch('/api/demo/reset', { method: 'POST' }); } catch (_) { } liveTick(); }
+  if (cb) { cb.disabled = true; if (liveMode === 'sim') simComplete(+cb.dataset.complete); else { try { await fetch('/api/orders/' + cb.dataset.complete + '/complete', { method: 'POST' }); } catch (_) { } } liveTick(); return; }
+  if (e.target.closest('[data-demo-reset]')) { if (liveMode === 'sim') simReset(); else { try { await fetch('/api/demo/reset', { method: 'POST' }); } catch (_) { } } liveTick(); }
 });
 window.addEventListener('resize', () => { if (liveTimer) liveTick(); });
 

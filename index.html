@@ -159,6 +159,13 @@ table.ord td,table.ord th{font-size:12.5px}
 .qb.good{background:#16a34a;color:#fff;border-color:#16a34a;opacity:1}
 .qb.bad{background:#d92d20;color:#fff;border-color:#d92d20;opacity:1}
 .qe{font-size:13px;color:var(--mut)}
+
+.pr-in{width:100%;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--tx)}
+.pr-sum{border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13.5px}
+.pr-sum.warn{background:var(--warn);color:var(--warn-tx)}.pr-sum.ok{background:var(--me);color:var(--me-tx)}
+.pr-cks{display:flex;flex-direction:column}.pr-ck{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;margin:3px 0}
+.row-btns{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.isa-sum{margin:0 0 10px;padding-left:20px;font-size:14px}.isa-sum li{margin:4px 0}.isa-sum small{color:var(--mut)}
 </style>
 </head>
 <body>
@@ -533,9 +540,17 @@ function renderISA(){
   // ⑥ 퀴즈
   const q1 = ISA_Q.map((Q,i)=>'<div class="qz" data-qi="'+i+'"><p><b>Q'+(i+1)+'.</b> '+Q.q+' — 몇 층일까요?</p><div class="qa">'+[4,3,2,1,0].map(n=>'<button class="qb" data-q="L'+i+'" data-pick="'+n+'">Level '+n+'</button>').join('')+'</div><p class="qe" hidden></p></div>').join('');
   const q2 = ISA_TF.map((Q,i)=>'<div class="qz" data-qi="T'+i+'"><p><b>O/X '+(i+1)+'.</b> '+Q.q+'</p><div class="qa"><button class="qb" data-q="T'+i+'" data-pick="true">맞다</button><button class="qb" data-q="T'+i+'" data-pick="false">틀리다</button></div><p class="qe" hidden></p></div>').join('');
-  const sec6 = '<section class="big isa-sec"><h3>⑥ 자가 점검 퀴즈</h3><p class="isa-lead" id="isaScore">9문제 중 0문제 맞힘</p>'+q1+q2+'<button class="mini" data-q-reset="1">처음부터 다시</button></section>';
+  const sec6 = '<section class="big isa-sec"><h3>⑧ 자가 점검 퀴즈</h3><p class="isa-lead" id="isaScore">9문제 중 0문제 맞힘</p>'+q1+q2+'<button class="mini" data-q-reset="1">처음부터 다시</button></section>';
 
-  return '<div class="isa">'+sec1+sec2+sec3+sec4+sec5+sec6+'</div>';
+  // ⑥ 우리 공장 지도 그리기(실습)
+  const use = ['i_use1','i_use2','i_use3','i_use4'].map((id,i)=>'<button class="chip" data-id="'+id+'">'+['① 지도 그리기','② 끊긴 곳 찾기','③ 데이터 정하기','④ 표준 확인'][i]+'</button>').join('');
+  const sec6b = '<section class="big isa-sec"><h3>⑥ 우리 공장 지도 그리기 — 이 지도를 어떻게 쓸까</h3><p class="isa-lead">지도는 외우는 그림이 아니라 점검 도구입니다. 네 단계를 눌러 보고, 아래 표에 우리 공장 내용을 적어 보세요. 입력은 이 브라우저에만 저장됩니다.</p><div class="isa-btns">'+use+' <button class="chip" data-id="i_pr">실습 안내</button></div><div id="prBox">'+isaPrHtml()+'</div></section>';
+  // ⑦ 요즘 기술 흐름과의 연결
+  const tech = [['i_ai1','AI는 데이터 위에','불량·고장 예측은 Level 2·3 데이터에서 출발'],['i_ai2','연결이 먼저','층 사이를 표준 규격으로 잇는 일'],['i_ai3','표준도 계속 개정','ISA-95 Part 1 2025년판']].map(q=>'<button class="isa-eq" data-id="'+q[0]+'"><b>'+q[1]+'</b><span>'+q[2]+'</span></button>').join('');
+  const sec7b = '<section class="big isa-sec"><h3>⑦ 요즘 기술 흐름과의 연결</h3><p class="isa-lead">AI와 표준은 같은 이야기로 이어집니다. 카드를 눌러 보세요.</p><div class="isa-eqrow">'+tech+'</div></section>';
+  // ⑨ 한 장 정리
+  const sec9 = '<section class="big isa-sec"><h3>⑨ 한 장 정리</h3><ul class="isa-sum"><li>ISA-95 = 공장 시스템을 0~4층으로 나눈 지도</li><li>층마다 다루는 시간 단위가 다르다 <small>(일반적인 경향, 표준이 정한 값은 아님)</small></li><li>ERP는 계획, MES는 실행과 기록, PLC는 제어</li><li>AI는 층 사이를 잇는 데이터에서 시작</li></ul><div class="isa-btns"><button class="chip" data-id="i_sum">정리 자세히</button> <button class="chip" data-id="i_src">출처와 한계</button></div></section>';
+  return '<div class="isa">'+sec1+sec2+sec3+sec4+sec5+sec6b+sec7b+sec6+sec9+'</div>';
 }
 function isaAnswer(btn){
   const id = btn.dataset.q, pick = btn.dataset.pick, box = btn.closest('.qz');
@@ -550,6 +565,89 @@ function isaAnswer(btn){
   const e = box.querySelector('.qe'); e.hidden = false; e.textContent = (ok ? '정답! ' : '아쉬워요. ') + exp;
   $('#isaScore').textContent = '9문제 중 '+isaScore.ok+'문제 맞힘' + (isaScore.done === 9 ? ' · 끝!' : ' ('+isaScore.done+'문제 풀이)');
 }
+
+/* ---------- ISA-95 탭 추가 내용: 지도 활용 · 기술 흐름 · 정리 ---------- */
+add("i_use",{"t":"이 지도를 어떻게 쓸까","k":"활용","d":"ISA-95의 층 지도는 외우는 그림이 아니라 우리 공장을 점검하는 도구입니다. 네 가지 순서로 씁니다.","do":["① 지도 그리기: 지금 어느 층에 어떤 시스템이 있나","② 끊긴 곳 찾기: 엑셀·종이로 옮겨 적는 구간","③ 데이터 정하기: 누가, 어떤 주기로, 무엇을 받나","④ 표준 확인: 새로 들일 시스템이 표준 통신·데이터 모델을 따르나"],"ex":"A 업체: 지도를 그려 보니 MES에서 ERP로 실적을 올리는 구간이 엑셀 수기 입력이었습니다. 그 구간부터 자동 연동 후보로 정합니다.","ck":["아래 \"⑥ 우리 공장 지도 그리기\"에서 직접 해 볼 수 있습니다."]});
+add("i_use1",{"t":"① 지도 그리기","k":"활용 1단계","d":"지금 어느 층에 어떤 시스템이 있는지 한 장에 적습니다. 시스템 이름은 달라도 \"어느 층의 일을 하나\"로 분류합니다.","do":["Level 4: 주문·계획·재고·원가를 다루는 시스템","Level 3: 작업지시·실적·품질·보전을 다루는 시스템(엑셀 포함)","Level 2: PLC·제어 장치, Level 1: 센서·구동 장치, Level 0: 설비·공정"],"ex":"A 업체: Level 4는 ERP, Level 3는 MES와 CMMS(설비 대장은 아직 엑셀), Level 2는 용접기 PLC 3대.","ck":["층이 비어 있다면 \"그 일을 사람이 머리로 하고 있다\"는 뜻일 수 있습니다."]});
+add("i_use2",{"t":"② 끊긴 곳 찾기","k":"활용 2단계","d":"층과 층 사이, 같은 층의 시스템 사이에서 정보가 엑셀·종이·구두로 옮겨지는 구간을 찾습니다. 이런 구간이 지연, 오입력, 이력 누락이 생기는 곳입니다.","do":["자동으로 흐르는 구간 / 사람이 옮겨 적는 구간 / 연결이 아예 없는 구간으로 나누기","사람이 옮기는 구간마다 \"누가, 하루 몇 번, 무엇을\" 적기"],"ex":"A 업체: MES → ERP 실적을 생산팀이 하루 한 번 엑셀로 입력합니다 → 재고가 하루 늦게 반영됩니다.","ck":["가장 흔한 끊긴 곳은 MES ↔ CMMS(정비로 설비를 못 쓰는 시간)와 설비 → MES(수량)입니다."]});
+add("i_use3",{"t":"③ 데이터 정하기","k":"활용 3단계","d":"연결할 구간마다 \"누가, 어떤 주기로, 무엇을 받는가\"를 정합니다. 주기와 항목이 정해지지 않으면 연동해도 쓸모가 없습니다.","do":["무엇: 항목과 단위(수량, 전류 kA 등)","주기: 실시간, 1분, 하루 1번 …","누가: 보내는 시스템과 받는 시스템, 책임자"],"ex":"A 업체: 용접기 PLC → 수집 프로그램: 전류·타점·상태를 1초마다 읽기 전용으로. ERP로는 실적을 시간 단위로.","ck":["기준정보(설비 코드, 품목 코드)를 먼저 맞추지 않으면 연동한 데이터가 서로 이어지지 않습니다."]});
+add("i_use4",{"t":"④ 표준 확인","k":"활용 4단계","d":"새로 들일 시스템이 통신과 데이터 모델에서 표준을 따르는지 확인합니다. 따르면 나중에 다른 시스템과 잇는 비용이 줄어듭니다.","do":["통신: 설비와의 연결 방식이 공개 표준(예: OPC UA, Modbus)을 지원하는가","데이터 모델: 설비 계층 이름과 코드, 생산 일정·실적 정보가 MES·ERP와 맞는가","ISA-95 연계(Level 3 ↔ 4)를 지원하는지, 어느 판본인지 공급사에 묻기"],"ck":["\"표준을 지원한다\"는 말의 범위(어느 파트, 어느 판본)를 문서로 확인해야 합니다.","표준 지원 여부는 제품 설명서와 시험으로 확인하세요. 이 사이트는 표준 본문 확인 결과가 아닙니다."]});
+
+add("i_ai",{"t":"요즘 기술 흐름과의 연결","k":"기술 흐름","d":"AI와 표준이 같은 이야기로 이어지는 세 가지 흐름입니다.","do":["AI는 데이터 위에: 불량 예측·고장 예측은 Level 2·3의 데이터에서 출발합니다","연결이 먼저: 층 사이를 표준 규격으로 잇는 일이 AI보다 앞섭니다","표준도 계속 개정: ISA-95 Part 1이 2025년판으로 갱신되었습니다"]});
+add("i_ai1",{"t":"AI는 데이터 위에","k":"기술 흐름 1","d":"불량 예측과 고장 예측 같은 AI는 허공에서 나오지 않습니다. 설비(Level 2)의 측정값과 MES(Level 3)의 실적·이력 위에서 출발합니다. 데이터가 끊겨 있거나 설비 코드가 어긋나 있으면 AI도 정확할 수 없습니다.","do":["Level 2 데이터: 전류, 온도, 진동, 알람, 가동·정지","Level 3 데이터: 불량 이력, LOT, 작업 조건, 정비 이력","두 데이터를 같은 설비·시간 기준으로 이어야 학습이 됩니다"],"ex":"A 업체: 용접 전류 흔들림(Level 2)이 커진 뒤 불량(Level 3 실적)이 늘었는지 보려면, 설비 코드와 시간이 두 시스템에서 같아야 합니다.","ck":["이 사이트의 \"실시간 PLC 그래프\" 데모가 전류 흔들림으로 점검 오더를 제안하는 단순한 예지보전입니다."],"scroll":"실시간 PLC 그래프 보기","go":{"sys":"agent","id":"a_loop","label":"AI 에이전트 탭 보기"}});
+add("i_ai2",{"t":"연결이 먼저","k":"기술 흐름 2","d":"AI를 얹기 전에 층 사이를 표준 규격으로 잇는 일이 먼저입니다. 연결이 사람 손(엑셀·종이)에 있으면 데이터가 늦고 빠지고 틀립니다.","do":["Level 2 ↔ 3: 설비 데이터를 자동으로, 읽기 전용으로 모으기","Level 3 ↔ 4: 생산 일정·요청과 생산 실적을 정해진 형식으로 주고받기","같은 층 안: MES ↔ CMMS 설비 가용 시간"],"ex":"실적이 하루 늦게 올라가는 공장에서 \"실시간 납기 예측 AI\"를 만들 수는 없습니다.","ck":["끊긴 곳 찾기(⑥ 실습)가 AI 도입 전 첫 점검입니다."]});
+add("i_ai3",{"t":"표준도 계속 개정","k":"기술 흐름 3","d":"ISA-95도 고정된 문서가 아닙니다. ISA 공식 안내 페이지는 Part 1을 2025년판으로, Part 2를 2018년판, Part 3을 2013년판으로 표시합니다. 같은 이름이라도 판본에 따라 용어와 구성이 다를 수 있습니다.","do":["도입할 시스템이 따르는 판본을 확인하기","용어가 바뀐 예: \"생산 일정·실적\" → \"운영 일정·실적\"(2010년판 이후)","운영 관리 분류의 정의 위치가 Part 3에서 Part 1로 옮겨진 점"],"ck":["판본 번호는 ISA 안내 페이지 기준이며 최신 여부는 ISA·IEC에서 확인해야 합니다."]});
+add("i_sum",{"t":"정리","k":"한 장 정리","d":"ISA-95를 한 장으로 줄이면 네 문장입니다.","do":["ISA-95는 공장 시스템을 0~4층으로 나눈 지도입니다.","층마다 다루는 시간 단위가 다릅니다(일반적인 경향이며 표준이 정한 값은 아님).","ERP는 계획, MES는 실행과 기록, PLC는 제어를 맡습니다.","AI는 층 사이를 잇는 데이터에서 시작합니다."],"ex":"이 네 문장을 A 업체에 대입하면: 지도에서 끊긴 곳을 찾고, 그 구간을 자동 연동한 뒤, 쌓인 데이터 위에서 불량·고장 예측을 시도합니다.","ck":["다음에 볼 것: 불량 검출, 고장 예측, 공정 최적화가 실제로 어떻게 쓰이는가. 이 사이트의 CMMS 탭 실시간 데모와 AI 에이전트 탭에서 맛볼 수 있습니다."]});
+add("i_pr",{"t":"우리 공장 지도 그리기 (실습)","k":"실습","d":"표의 칸을 우리 공장 내용으로 바꿔 적고, 연결 상태를 고르면 끊긴 곳이 자동으로 집계됩니다. 처음에는 A 업체 예시가 채워져 있습니다. 입력한 내용은 이 브라우저에만 저장되고 어디로도 전송되지 않습니다.","do":["층별 칸: 그 층에서 쓰는 시스템 이름을 적기","연결 칸: 자동 연동 / 엑셀·수기 / 종이·구두 / 연결 없음 중 고르고 내용 적기","표준 확인: 새 시스템 도입 시 점검할 세 가지 체크"],"ck":["회사의 실제 시스템·고객 정보는 적지 않는 것이 좋습니다(브라우저에 저장됨)."]});
+
+const ISA_PR_LV = [
+  ['L4', '사업 계획·물류', 'ERP (구매·재고·회계)'],
+  ['L3', '제조 운영 관리', 'MES + CMMS (설비 대장은 엑셀)'],
+  ['L2', '감시·제어', '용접기 PLC 3대'],
+  ['L1', '감지·조작', '전류 센서, 전극 실린더'],
+  ['L0', '물리 공정', '스폿 용접 설비']
+];
+const ISA_PR_LK = [
+  ['ERP ↔ MES', '생산오더 · 생산 실적', 'manual', '생산팀이 하루 1번 엑셀로 실적 입력'],
+  ['MES ↔ CMMS', '설비 가용 시간 · 고장 접수', 'paper', '정비 일정은 구두로 전달'],
+  ['MES ↔ PLC·설비', '수량 · 전류 · 상태', 'auto', '수집 프로그램이 1초마다 읽기 전용']
+];
+const ISA_PR_OPT = [['auto', '자동 연동'], ['manual', '엑셀·수기 입력'], ['paper', '종이·구두'], ['none', '연결 없음']];
+const ISA_PR_CK = ['통신이 공개 표준(예: OPC UA, Modbus)을 지원한다', '설비 계층 이름·코드가 MES·ERP와 맞는다', '공급사에 ISA-95 연계 지원 범위와 판본을 물어봤다'];
+const ISA_PR_KEY = 'isaPractice.v1';
+
+function isaPrDefault() {
+  return { sys: ISA_PR_LV.map(r => r[2]), lk: ISA_PR_LK.map(r => ({ s: r[2], n: r[3] })), ck: [false, false, false] };
+}
+function isaPrLoad() {
+  try {
+    const v = JSON.parse(localStorage.getItem(ISA_PR_KEY) || 'null');
+    if (v && v.sys && v.lk && v.ck && v.sys.length === 5 && v.lk.length === 3 && v.ck.length === 3) return v;
+  } catch (e) { /* 저장소를 못 쓰는 환경이면 기본값 */ }
+  return isaPrDefault();
+}
+let isaPr = isaPrLoad();
+function isaPrSave() { try { localStorage.setItem(ISA_PR_KEY, JSON.stringify(isaPr)); } catch (e) { /* 무시 */ } }
+const escAttr = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+function isaPrHtml() {
+  const rows = ISA_PR_LV.map((r, i) =>
+    '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td><td><input class="pr-in" data-pr="sys" data-i="' + i + '" value="' + escAttr(isaPr.sys[i]) + '" aria-label="' + r[1] + ' 시스템"></td></tr>').join('');
+  const lks = ISA_PR_LK.map((r, i) =>
+    '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td><td><select class="pr-in" data-pr="lks" data-i="' + i + '">' +
+    ISA_PR_OPT.map(o => '<option value="' + o[0] + '"' + (isaPr.lk[i].s === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
+    '</select></td><td><input class="pr-in" data-pr="lkn" data-i="' + i + '" value="' + escAttr(isaPr.lk[i].n) + '" aria-label="' + r[0] + ' 내용"></td></tr>').join('');
+  const cks = ISA_PR_CK.map((t, i) =>
+    '<label class="pr-ck"><input type="checkbox" data-pr="ck" data-i="' + i + '"' + (isaPr.ck[i] ? ' checked' : '') + '> ' + t + '</label>').join('');
+  return '<h4 class="isa-h4">1) 지도 그리기 — 층마다 쓰는 시스템</h4><div class="tw"><table class="cmp"><tr><th>층</th><th>하는 일</th><th>우리 공장의 시스템</th></tr>' + rows + '</table></div>' +
+    '<h4 class="isa-h4">2) 끊긴 곳 찾기 · 3) 데이터 정하기 — 연결 상태</h4><div class="tw"><table class="cmp"><tr><th>구간</th><th>오가는 정보</th><th>연결 상태</th><th>누가·주기·무엇</th></tr>' + lks + '</table></div>' +
+    '<div class="pr-sum" id="prSum"></div>' +
+    '<h4 class="isa-h4">4) 표준 확인 — 새 시스템을 들일 때</h4><div class="pr-cks">' + cks + '</div><div class="pr-sum" id="prCk"></div>' +
+    '<div class="row-btns"><button class="mini" data-pr-sample="1">A 업체 예시로 되돌리기</button> <button class="mini" data-pr-clear="1" style="background:var(--mut)">모두 비우기</button></div>';
+}
+function isaPrSummary() {
+  const s = $('#prSum'), c = $('#prCk'); if (!s || !c) return;
+  const cut = ISA_PR_LK.map((r, i) => ({ r: r[0], s: isaPr.lk[i].s })).filter(x => x.s !== 'auto');
+  const name = { manual: '엑셀·수기', paper: '종이·구두', none: '연결 없음' };
+  s.className = 'pr-sum ' + (cut.length ? 'warn' : 'ok');
+  s.innerHTML = cut.length
+    ? '<b>끊긴 곳 ' + cut.length + '개</b> → ' + cut.map(x => x.r + ' (' + name[x.s] + ')').join(', ') + '. 사람이 옮기는 구간이라 지연·오입력이 생기기 쉽습니다. 이 구간부터 자동 연동 후보입니다.'
+    : '<b>끊긴 곳 없음</b> — 세 구간이 모두 자동 연동입니다. 다음은 주기와 항목이 적절한지, 설비 코드가 맞는지 확인하세요.';
+  const n = isaPr.ck.filter(Boolean).length;
+  c.className = 'pr-sum ' + (n === 3 ? 'ok' : 'warn');
+  c.innerHTML = '<b>표준 확인 ' + n + '/3</b>' + (n === 3 ? ' — 모두 확인했습니다.' : ' — 확인하지 않은 항목이 남아 있습니다.');
+}
+function isaPrEvent(e) {
+  const t = e.target; if (!t.dataset || !t.dataset.pr) return;
+  const i = +t.dataset.i;
+  if (t.dataset.pr === 'sys') isaPr.sys[i] = t.value;
+  else if (t.dataset.pr === 'lks') isaPr.lk[i].s = t.value;
+  else if (t.dataset.pr === 'lkn') isaPr.lk[i].n = t.value;
+  else if (t.dataset.pr === 'ck') isaPr.ck[i] = t.checked;
+  isaPrSave(); isaPrSummary();
+}
+document.addEventListener('input', isaPrEvent);
+document.addEventListener('change', isaPrEvent);
 
 const SYS = {
  mes:{
@@ -627,6 +725,7 @@ function build(sys){
   $('#intro').innerHTML = S.intro;
   if (S.custom) {
     $('#map').innerHTML = S.render();
+    if (typeof isaPrSummary === 'function') isaPrSummary();
     ['#cmpMC', '#cmpISA', '#cmpAG'].forEach(q => { $(q).style.display = 'none'; });
     return;
   }
@@ -668,7 +767,7 @@ function show(id){
 }
 function empty(){
   if(cur==='isa'){
-    $('#panel').innerHTML = '<div class="empty"><b>네모와 화살표를 눌러 보세요.</b><br>추천 순서: <b>① 층 사다리</b> → <b>② 하루 흐름</b>(A 업체의 하루) → <b>③ ERP·MES·PLC 비교</b> → <b>④ 설비 계층</b> → <b>⑥ 퀴즈</b>.<br><br>ERP는 "무엇을 얼마나 만들까", MES는 "지금 어떻게 만들고 있나"를 묻습니다. ISA-95는 그 사이에서 오가는 정보의 약속입니다.</div>';
+    $('#panel').innerHTML = '<div class="empty"><b>네모와 화살표를 눌러 보세요.</b><br>추천 순서: <b>① 층 사다리</b> → <b>② 하루 흐름</b>(A 업체의 하루) → <b>③ ERP·MES·PLC 비교</b> → <b>④ 설비 계층</b> → <b>⑥ 우리 공장 지도 그리기</b>(직접 적어 보기) → <b>⑧ 퀴즈</b>.<br><br>ERP는 "무엇을 얼마나 만들까", MES는 "지금 어떻게 만들고 있나"를 묻습니다. ISA-95는 그 사이에서 오가는 정보의 약속입니다.</div>';
     return;
   }
   if(cur==='agent'){
@@ -687,7 +786,9 @@ function setSys(s, id){
 
 document.addEventListener('click', e=>{
   const qb = e.target.closest('[data-q]'); if(qb){ isaAnswer(qb); return; }
-  if(e.target.closest('[data-q-reset]')){ $('#map').innerHTML = SYS.isa.render(); return; }
+  if(e.target.closest('[data-q-reset]')){ $('#map').innerHTML = SYS.isa.render(); isaPrSummary(); return; }
+  if(e.target.closest('[data-pr-sample]')){ isaPr = isaPrDefault(); isaPrSave(); $('#prBox').innerHTML = isaPrHtml(); isaPrSummary(); return; }
+  if(e.target.closest('[data-pr-clear]')){ isaPr = { sys: ['', '', '', '', ''], lk: ISA_PR_LK.map(() => ({ s: 'none', n: '' })), ck: [false, false, false] }; isaPrSave(); $('#prBox').innerHTML = isaPrHtml(); isaPrSummary(); return; }
   const tab = e.target.closest('.tab');
   if(tab){ setSys(tab.dataset.sys); return; }
   const gs = e.target.closest('[data-go-scroll]');

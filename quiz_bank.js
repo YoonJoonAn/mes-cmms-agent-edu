@@ -864,6 +864,33 @@
     return out;
   }
 
-  const api = { CATS, ISA_CATS, BANK_GROUPS, build, ids, allIds, draw, stats, data: { LEVEL, MOM, STMT, FLOW, ROLE, HIER, SCEN, PART_TITLE, CALC: CALC_ALL, TSETS } };
+  /* ---- 기록용 고정 번호(uid) ----
+   * 문제 번호(id)는 데이터 배열의 순서라서, 나중에 문제를 끼워 넣으면 바뀔 수 있다.
+   * 풀이 기록은 문제 내용(제목·용어 등)으로 만든 uid 로 저장해, 문제 은행이 바뀌어도 같은 문제를 가리키게 한다.
+   * 계산 문제는 숫자가 매번 달라지므로 생성기 이름이 uid 다(자주 틀리는 계산 "유형"을 알 수 있다). */
+  function uidOf(id) {
+    const t = id[0], m = /^[A-Za-z](\d+)([a-z]?)/.exec(id), i = +m[1], v = m[2], cut = x => x.slice(0, 48);
+    switch (t) {
+      case 'L': return 'L:' + LEVEL[i][0] + ':' + v;
+      case 'M': return 'M:' + MOM[i][0] + ':' + v;
+      case 'S': return 'S:' + cut(STMT[i][0]) + ':' + v;
+      case 'P': return 'P:' + PART_TITLE[i] + ':' + v;
+      case 'F': return 'F:' + FLOW[i][0] + ':' + v;
+      case 'R': return 'R:' + ROLE[i][0] + ':' + v;
+      case 'H': return 'H:' + HIER[i][0] + ':' + v;
+      case 'X': return 'X:' + cut(SCEN[i][0]);
+      case 'C': return 'C:' + CALC_ALL[i].name;
+      case 'K': case 'N': case 'G': return t + ':' + TSETS[SET_OF[t]].terms[i][0] + ':' + v;
+      case 'k': case 'n': case 'g': return t + ':' + cut(TSETS[SET_OF[t]].stmt[i][0]) + ':' + v;
+      default: return t + ':' + cut(TSETS[SET_OF[t]].scen[i][0]); // U V W
+    }
+  }
+  let UID_MAP = null;
+  function fromUid(u) {
+    if (!UID_MAP) { UID_MAP = new Map(); allIds().forEach(id => { const k = uidOf(id); if (!UID_MAP.has(k)) UID_MAP.set(k, id); }); }
+    return UID_MAP.get(u) || null; // 문제 은행에서 사라진 문제면 null
+  }
+
+  const api = { CATS, ISA_CATS, BANK_GROUPS, build, ids, allIds, draw, stats, uid: uidOf, fromUid, data: { LEVEL, MOM, STMT, FLOW, ROLE, HIER, SCEN, PART_TITLE, CALC: CALC_ALL, TSETS } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.QuizBank = api;
 })(typeof self !== 'undefined' ? self : this);

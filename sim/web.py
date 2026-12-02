@@ -79,12 +79,12 @@ def make_handler(machine):
                         self._send(f.read(), "text/html")
                 except OSError:
                     self._send("index.html 을 찾을 수 없습니다.", "text/plain", 404)
-            elif path == "/quiz_bank.js":
+            elif path in ("/quiz_bank.js", "/quiz_db.js"):
                 try:
-                    with open(settings.INDEX_HTML.replace("index.html", "quiz_bank.js"), "rb") as f:
+                    with open(settings.INDEX_HTML.replace("index.html", path[1:]), "rb") as f:
                         self._send(f.read(), "application/javascript")
                 except OSError:
-                    self._send("quiz_bank.js 를 찾을 수 없습니다.", "text/plain", 404)
+                    self._send(path[1:] + " 를 찾을 수 없습니다.", "text/plain", 404)
             elif path == "/api/live":
                 self._json(api_live())
             else:

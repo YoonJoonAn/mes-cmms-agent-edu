@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: CC-BY-NC-4.0
+# Copyright (c) 2026 안윤준 (An Yoon Joon) <https://github.com/YoonJoonAn>
+# CC BY-NC 4.0: 출처(저작자·원본 주소·라이선스)를 표시하면 복사·수정·공유할 수 있으나 상업적 이용은 금지됩니다.
+# 원본: https://github.com/YoonJoonAn/mes-cmms-agent-edu · 자세한 내용: LICENSE, NOTICE.md
 """설비보전(CMMS) 규칙. 수집한 PLC 데이터를 보고 작업 오더를 자동으로 만든다.
 
 규칙 1  예방보전(PM): 누적 타점 수가 기준(PM_LIMIT)에 도달하면 '전극 교체' 오더를 만든다.

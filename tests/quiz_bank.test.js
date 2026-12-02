@@ -1,3 +1,8 @@
+/* SPDX-License-Identifier: CC-BY-NC-4.0
+ * Copyright (c) 2026 안윤준 (An Yoon Joon) <https://github.com/YoonJoonAn>
+ * CC BY-NC 4.0: 출처(저작자·원본 주소·라이선스)를 표시하면 복사·수정·공유할 수 있으나 상업적 이용은 금지됩니다.
+ * 원본: https://github.com/YoonJoonAn/mes-cmms-agent-edu · 자세한 내용: LICENSE, NOTICE.md
+ */
 'use strict';
 // 문제 은행 검증: 모든 문제가 만들어지는지, 정답이 데이터와 맞는지, 계산 문제는 문제 글에서 숫자를 다시 읽어 독립적으로 계산해 확인한다.
 // 실행: node --test tests/

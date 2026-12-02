@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+# SPDX-License-Identifier: CC-BY-NC-4.0
+# Copyright (c) 2026 안윤준 (An Yoon Joon) <https://github.com/YoonJoonAn>
+# CC BY-NC 4.0: 출처(저작자·원본 주소·라이선스)를 표시하면 복사·수정·공유할 수 있으나 상업적 이용은 금지됩니다.
+# 원본: https://github.com/YoonJoonAn/mes-cmms-agent-edu · 자세한 내용: LICENSE, NOTICE.md
 """데이터베이스(SQLite). 여러 스레드가 각자 연결을 열어서 쓴다."""
 import datetime
 import os

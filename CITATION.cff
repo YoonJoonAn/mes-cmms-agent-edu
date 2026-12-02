@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "이 자료를 사용하려면 아래 정보로 출처를 표시해 주세요. 라이선스: CC BY-NC 4.0(비영리만, 출처 표시 필수). Please cite as below."
+title: "MES · CMMS · AI 에이전트 · ISA-95 연계도 (교육용)"
+type: software
+authors:
+  - family-names: "An"
+    given-names: "Yoon Joon"
+    alias: "YoonJoonAn"
+    website: "https://github.com/YoonJoonAn"
+date-released: 2026-12-01
+license: CC-BY-NC-4.0
+url: "https://yoonjoonan.github.io/mes-cmms-agent-edu/"
+repository-code: "https://github.com/YoonJoonAn/mes-cmms-agent-edu"
+abstract: "MES, CMMS, AI 에이전트와 국제표준 ISA-95를 그림과 문제로 공부하는 교육용 웹사이트. 문제은행, 오답 노트, 실시간 PLC 그래프 데모 포함."
+keywords:
+  - MES
+  - CMMS
+  - ISA-95
+  - IEC 62264
+  - education
+  - PLC

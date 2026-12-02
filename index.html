@@ -1,9 +1,21 @@
 <!doctype html>
+<!-- SPDX-License-Identifier: CC-BY-NC-4.0
+     Copyright (c) 2026 안윤준 (An Yoon Joon) <https://github.com/YoonJoonAn>
+     CC BY-NC 4.0: 출처(저작자·원본 주소·라이선스)를 표시하면 복사·수정·공유할 수 있으나 상업적 이용은 금지됩니다.
+     원본: https://github.com/YoonJoonAn/mes-cmms-agent-edu · 자세한 내용: LICENSE, NOTICE.md -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MES · CMMS · AI 에이전트 · ISA-95 연계도 (교육용)</title>
+<meta name="author" content="안윤준 (An Yoon Joon)">
+<meta name="copyright" content="© 2026 안윤준. CC BY-NC 4.0: 출처 표시 필수, 상업적 이용 금지">
+<meta name="description" content="MES·CMMS·AI 에이전트·ISA-95를 그림과 문제로 공부하는 교육용 사이트. 만든 사람: 안윤준. CC BY-NC 4.0.">
+<link rel="license" href="https://creativecommons.org/licenses/by-nc/4.0/">
+<link rel="canonical" href="https://yoonjoonan.github.io/mes-cmms-agent-edu/">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"LearningResource","name":"MES · CMMS · AI 에이전트 · ISA-95 연계도 (교육용)","url":"https://yoonjoonan.github.io/mes-cmms-agent-edu/","inLanguage":"ko","dateCreated":"2026-12-01","copyrightYear":2026,"author":{"@type":"Person","name":"안윤준","alternateName":"An Yoon Joon","url":"https://github.com/YoonJoonAn"},"copyrightHolder":{"@type":"Person","name":"안윤준","alternateName":"An Yoon Joon","url":"https://github.com/YoonJoonAn"},"license":"https://creativecommons.org/licenses/by-nc/4.0/","isAccessibleForFree":true,"isBasedOn":"https://github.com/YoonJoonAn/mes-cmms-agent-edu","educationalLevel":"beginner"}
+</script>
 <style>
 :root{
   --bg:#f4f5f7;--card:#ffffff;--tx:#1c2230;--mut:#667085;--line:#dfe3ea;--soft:#f1f3f7;
@@ -220,12 +232,27 @@ table.ord td,table.ord th{font-size:12.5px}
 .nb-qr{background:#fff;padding:8px;border-radius:10px;display:inline-block;width:min(100%,320px);border:1px solid var(--line);margin-top:8px}
 .nb-qr svg{display:block;width:100%;height:auto}
 #syncBanner{margin:0 0 12px;font-size:14px}
+
+html{scroll-behavior:smooth}
+.credit{font-size:12.5px;color:var(--mut);margin:-4px 0 10px}
+.credit a,.about a{color:var(--acc-tx)}
+.about{margin:22px 0 8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:13.5px}
+.about h2{font-size:16px;margin:0 0 8px}
+.about h3{font-size:13.5px;margin:12px 0 4px;color:var(--mut)}
+.about p{margin:4px 0}.about .muted{color:var(--mut);font-size:12.5px}
+.about-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:6px 24px}
+@media (max-width:760px){.about-grid{grid-template-columns:1fr}}
+.terms,.notes{margin:4px 0;padding-left:18px}.terms{list-style:none;padding-left:0}.terms li{margin:5px 0}
+.t-ok{color:var(--me-tx)}.t-no{color:var(--bad,#d92d20)}.t-ask{color:var(--warn-tx)}
+.notes li{margin:3px 0;color:var(--mut);font-size:12.5px}
+.attr{white-space:pre-wrap;word-break:break-all;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;margin:4px 0;font-family:ui-monospace,Consolas,monospace}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>MES · CMMS · AI 에이전트 연계도 <span style="font-size:13px;color:var(--mut);font-weight:400">교육용</span></h1>
   <p class="sub">네모·글자·화살표를 누르면 오른쪽(모바일은 아래)에 설명이 나옵니다. 일반적인 설명이며 회사마다 다를 수 있습니다. 예시의 A 업체는 설명을 위한 가상의 회사입니다.</p>
+  <p class="credit">© 2026 <b>안윤준</b> (An Yoon Joon) · <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.ko" target="_blank" rel="license noopener">CC BY-NC 4.0</a> — 출처를 밝히면 복사·공유할 수 있고, <b>상업적 이용은 금지</b>입니다 · <a href="#about">저작권·이용 안내</a></p>
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" data-sys="mes" aria-selected="true">MES (제조 실행)</button>
     <button class="tab" role="tab" data-sys="cmms" aria-selected="false">CMMS (설비보전)</button>
@@ -311,7 +338,35 @@ table.ord td,table.ord th{font-size:12.5px}
       <tr><td>생산현황·생산관리·작업관리 (MES)</td><td>품질현황·품질검사 (MES, QIS)</td><td>물류현황·자재불출 (MES)</td><td>설비 대장·작업 오더·예방보전 (CMMS)</td></tr>
     </table>
   </div>
-  <p class="foot">작성 2026-12-01, ISA-95 기준 정리 2026-12-02 · ISA-95 설명은 ISA 공식 안내 페이지 등 공개 자료를 기준으로 했으며 정식 표준 본문으로 확인한 것은 아닙니다. 일반적인 설명이며 회사와 업종에 따라 다를 수 있습니다. 예시의 A 업체는 설명을 위한 가상의 회사입니다.</p>
+  <section class="about" id="about" aria-labelledby="aboutT">
+    <h2 id="aboutT">만든 사람 · 저작권 · 이용 안내</h2>
+    <div class="about-grid">
+      <div>
+        <h3>만든 사람</h3>
+        <p><b>안윤준</b> (An Yoon Joon) · <a href="https://github.com/YoonJoonAn" target="_blank" rel="noopener">GitHub · YoonJoonAn</a><br>제조 현장 시스템(MES·CMMS)과 AI 에이전트를 공부하며 만든 교육 자료입니다. 기획·구성·검수는 직접 했고, 구현과 문서 작성에는 AI 도구(Claude)를 활용했습니다.</p>
+        <p class="muted">최초 공개 2026-12-01 · 최종 수정 2026-12-02 · 원본 저장소 <a href="https://github.com/YoonJoonAn/mes-cmms-agent-edu" target="_blank" rel="noopener">github.com/YoonJoonAn/mes-cmms-agent-edu</a></p>
+      </div>
+      <div>
+        <h3>이용 조건 — CC BY-NC 4.0 (이름표시-비영리)</h3>
+        <ul class="terms">
+          <li class="t-ok">✔ <b>출처를 밝히면 복사·재배포·수정</b>할 수 있습니다. (개인 학습, 비영리 스터디, 학교·공공기관 교육)</li>
+          <li class="t-no">✘ <b>상업적 이용 금지</b>: 판매, 유료 강의·교재·구독, 광고 수익을 목적으로 한 사이트, 회사의 제품·서비스·영업 자료에 포함</li>
+          <li class="t-ask">? 영리 회사의 업무에 쓰려면 <b>먼저 허락</b>을 받아 주세요 — <a href="https://github.com/YoonJoonAn/mes-cmms-agent-edu/issues" target="_blank" rel="noopener">GitHub Issues</a>에 남겨 주세요.</li>
+        </ul>
+        <p class="muted"><a href="https://creativecommons.org/licenses/by-nc/4.0/deed.ko" target="_blank" rel="license noopener">라이선스 요약(한국어)</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/legalcode.ko" target="_blank" rel="noopener">전문(한국어 번역)</a> · <a href="https://github.com/YoonJoonAn/mes-cmms-agent-edu/blob/main/NOTICE.md" target="_blank" rel="noopener">저작권·이용 조건 전체</a> · <a href="https://github.com/YoonJoonAn/mes-cmms-agent-edu/blob/main/AUTHORSHIP.md" target="_blank" rel="noopener">저작자 증빙 기록</a></p>
+      </div>
+    </div>
+    <h3>출처 표시 문구 <button class="mini" data-copy-attr="1">복사</button></h3>
+    <pre class="attr" id="attrText">"MES · CMMS · AI 에이전트 · ISA-95 연계도 (교육용)", 안윤준(An Yoon Joon, https://github.com/YoonJoonAn), https://yoonjoonan.github.io/mes-cmms-agent-edu/, CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/deed.ko)</pre>
+    <p class="muted">고쳐서 쓰면 끝에 "(원본을 일부 고쳐서 사용함)"을 덧붙이세요. 이 안내와 저작자 표시를 지워서는 안 됩니다. 사이트 안의 모든 화면·설명·문제·그림·프로그램 코드에 적용됩니다.</p>
+    <h3>알림</h3>
+    <ul class="notes">
+      <li>ISA-95(IEC 62264)는 ISA·IEC의 표준입니다. 이 사이트의 설명은 ISA 공식 안내 페이지 등 공개 자료를 바탕으로 직접 쓴 것으로, 표준 본문이 아니며 ISA·IEC와 관계가 없습니다. 정식 표준 본문으로 확인한 것이 아닙니다.</li>
+      <li>"A 업체"는 설명을 위한 가상의 회사입니다. 일반적인 설명이며 회사와 업종에 따라 다를 수 있습니다.</li>
+      <li>교육용 자료이며 정확성·적합성을 보장하지 않습니다. 업무에 쓰기 전에 원문과 현장 규정으로 확인하세요.</li>
+      <li>풀이 기록은 이 브라우저에만 저장되고 서버로 전송되지 않습니다. 외부 도구와 참고 자료 표시는 <a href="https://github.com/YoonJoonAn/mes-cmms-agent-edu/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">THIRD_PARTY_NOTICES</a>를 보세요.</li>
+    </ul>
+  </section>
 </div>
 
 <script src="quiz_bank.js?v=4"></script>
@@ -1437,6 +1492,12 @@ window.addEventListener('resize', () => { if (liveTimer) liveTick(); });
 document.addEventListener('keydown', e=>{ if((e.key==='Enter'||e.key===' ') && e.target.matches && e.target.matches('g[data-id]')){ e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click',{bubbles:true})); } });
 setSys('mes');
 syncFromHash();
+document.addEventListener('click', e => { // 출처 표시 문구 복사
+  const b = e.target.closest('[data-copy-attr]'); if (!b) return;
+  const el = document.getElementById('attrText'), done = t => { b.textContent = t; setTimeout(() => { b.textContent = '복사'; }, 1800); };
+  const fallback = () => { const r = document.createRange(); r.selectNodeContents(el); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); done('선택됨 (Ctrl+C)'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.innerText).then(() => done('복사됨'), fallback); else fallback();
+});
 </script>
 </body>
 </html>

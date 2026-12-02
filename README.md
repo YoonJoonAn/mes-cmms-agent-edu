@@ -4,6 +4,17 @@
 **CMMS 탭에서는 가상 설비의 PLC 데이터가 실시간 그래프로 나옵니다.**
 예시는 모두 가상의 "A 업체"(전동 자전거용 배터리 팩 제조) 기준이며 실제 업체와 무관합니다.
 
+## 저작권 · 이용 조건
+
+© 2026 **안윤준** (An Yoon Joon) · [GitHub YoonJoonAn](https://github.com/YoonJoonAn)
+
+[![CC BY-NC 4.0](https://licensebuttons.net/l/by-nc/4.0/88x31.png)](https://creativecommons.org/licenses/by-nc/4.0/deed.ko)
+
+- 출처(저작자·원본 주소·라이선스)를 밝히면 **복사·수정·공유할 수 있습니다.**
+- **상업적 이용은 금지**입니다. (판매, 유료 강의·교재, 광고 수익 사이트, 회사 제품·영업 자료 등)
+- 영리 회사의 업무에 쓰려면 먼저 [Issues](https://github.com/YoonJoonAn/mes-cmms-agent-edu/issues)로 문의해 주세요.
+- 자세한 내용: [LICENSE](LICENSE) · [NOTICE.md](NOTICE.md)(복사해서 쓸 출처 문구 포함) · [AUTHORSHIP.md](AUTHORSHIP.md)(저작자 증빙) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+
 ## 실행 방법
 
 필요한 것: **Python 3.8 이상** (추가 설치 없음, 표준 라이브러리만 사용. 3.13에서 확인)

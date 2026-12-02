@@ -78,6 +78,108 @@
       .sort((a, b) => b.key - a.key).slice(0, n).map(x => x.it);
   }
 
+  /* ================= 약점 집중 ================= */
+  // 영역별 정답률에서 가장 약한 영역을 고른다. 풀이 수가 적은 영역은 전체 평균 쪽으로 끌어당겨(표본 부족 보정)
+  // 운 좋게/나쁘게 몇 번 맞힌 것으로 약점이 정해지지 않게 한다. minN 미만으로 푼 영역은 계산에서 뺀다.
+  function weakCats(byCat, opts) {
+    opts = Object.assign({ minN: 5, prior: 3, top: 3 }, opts || {});
+    let n = 0, ok = 0;
+    Object.keys(byCat).forEach(c => { n += byCat[c].n; ok += byCat[c].ok; });
+    const base = n ? ok / n : 0.6;
+    return Object.keys(byCat).filter(c => byCat[c].n >= opts.minN).map(c => {
+      const b = byCat[c], sm = (b.ok + opts.prior * base) / (b.n + opts.prior);
+      return { cat: c, n: b.n, ok: b.ok, rate: b.ok / b.n, smoothed: sm, weakness: 1 - sm };
+    }).sort((a, b) => b.weakness - a.weakness || b.n - a.n || (a.cat < b.cat ? -1 : 1)).slice(0, opts.top);
+  }
+  // 약점이 클수록 많이, 영역마다 최소 minEach문제(전체가 적으면 균등). 합계는 항상 total.
+  function weakQuotas(list, total, minEach) {
+    const q = {}; if (!list.length) return q;
+    const each = Math.min(minEach == null ? 5 : minEach, Math.floor(total / list.length));
+    const w = x => Math.max(0.05, x.weakness), wsum = list.reduce((s, x) => s + w(x), 0), rem = total - each * list.length;
+    let used = 0;
+    list.forEach(x => { q[x.cat] = each + Math.floor(rem * w(x) / wsum); used += q[x.cat]; });
+    for (let left = total - used, i = 0; left > 0; i = (i + 1) % list.length, left--) q[list[i].cat]++; // 남은 개수는 약한 영역부터 1개씩
+    return q;
+  }
+
+  /* ================= 일별 학습량 ================= */
+  // 기기의 시간대 기준 날짜(YYYY-MM-DD). offMin 은 Date.getTimezoneOffset() 값(한국은 -540).
+  const dayKey = (t, offMin) => new Date(t - (offMin == null ? new Date(t).getTimezoneOffset() : offMin) * 60000).toISOString().slice(0, 10);
+  // 오늘까지 최근 days일의 날짜별 {date, n, ok, rate}. 푼 적 없는 날도 n=0 으로 채운다. cat 을 주면 그 영역만.
+  function dailyStats(attempts, days, now, offMin, cat) {
+    const off = offMin == null ? new Date(now).getTimezoneOffset() : offMin, map = {};
+    attempts.forEach(a => { if (cat && a.cat !== cat) return; const k = dayKey(a.t, off), b = map[k] || (map[k] = { n: 0, ok: 0 }); b.n++; if (a.ok) b.ok++; });
+    const out = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const k = dayKey(now - i * 86400000, off), b = map[k] || { n: 0, ok: 0 };
+      out.push({ date: k, n: b.n, ok: b.ok, rate: b.n ? b.ok / b.n : null });
+    }
+    return out;
+  }
+  // 연속 학습일: 오늘 푼 기록이 없으면 어제까지 이어진 날수를 센다(아직 오늘이 끝나지 않았으므로).
+  function streakDays(attempts, now, offMin) {
+    const off = offMin == null ? new Date(now).getTimezoneOffset() : offMin, days = new Set(attempts.map(a => dayKey(a.t, off)));
+    let i = days.has(dayKey(now, off)) ? 0 : 1, n = 0;
+    while (days.has(dayKey(now - i * 86400000, off))) { n++; i++; }
+    return n;
+  }
+
+  /* ================= 다른 기기로 옮기기(링크·QR·이동 코드) =================
+   * 서버가 없으므로 기록을 압축해 문자열로 만들고, 링크의 # 뒷부분(서버로 전송되지 않는 부분)에 담는다.
+   * 풀이의 시각(ms)·문제 번호(uid)·정오·방식을 그대로 보존하므로, 받은 쪽에서 합쳐도(같은 풀이는 중복 안 됨) 원래 기록과 정확히 맞는다.
+   * 문제·정답 글은 담지 않는다(받은 쪽이 문제 은행에서 다시 찾는다). */
+  const b64url = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64url = str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
+  async function pipeBytes(bytes, ts) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(ts)).arrayBuffer()); }
+
+  /* codec(선택): 두 기기가 같은 문제 은행을 쓰면 문제를 글 대신 번호표의 순번으로 보내 크기를 크게 줄인다.
+   *   codec = { fp: 번호표 지문, list: 정렬된 uid 목록, cat: uid → 영역 }
+   * 번호표에 없는 문제는 따로 글로 담는다. 받는 쪽의 지문이 다르면(문제 은행 버전이 다르면) 읽기를 거부한다. */
+  async function packSync(data, opts) {
+    opts = opts || {};
+    const since = opts.since || 0, att = sortAttempts(data.attempts).filter(a => a.t >= since), rds = data.rounds.filter(r => r.t >= since).sort((a, b) => a.t - b.t);
+    const codec = opts.codec || null, pos = codec ? new Map(codec.list.map((u, i) => [u, i])) : null;
+    const modes = [], cats = [], uids = [], uidIdx = new Map();
+    const idx = (arr, v) => { let i = arr.indexOf(v); if (i < 0) { i = arr.length; arr.push(v); } return i; };
+    const t0 = att.length ? att[0].t : 0; let prev = t0; const flat = [];
+    att.forEach(a => {
+      let ix;
+      if (pos && pos.has(a.uid)) ix = pos.get(a.uid);
+      else {
+        if (!uidIdx.has(a.uid)) { uidIdx.set(a.uid, uids.length); uids.push([a.uid, idx(cats, a.cat)]); }
+        ix = (codec ? codec.list.length : 0) + uidIdx.get(a.uid);
+      }
+      flat.push(ix, (a.ok ? 1 : 0) + 2 * idx(modes, a.mode || ''), a.t - prev); prev = a.t;
+    });
+    const rflat = []; rds.forEach(r => rflat.push(r.t, idx(modes, r.mode), r.n, r.ok));
+    const obj = { v: 1, m: modes, c: cats, u: uids, t0: t0, a: flat, r: rflat };
+    if (codec) obj.k = codec.fp;
+    const json = JSON.stringify(obj);
+    let bytes = new TextEncoder().encode(json), prefix = 'p';
+    if (!opts.plain && typeof CompressionStream !== 'undefined') { try { bytes = await pipeBytes(bytes, new CompressionStream('deflate-raw')); prefix = 'z'; } catch (e) { bytes = new TextEncoder().encode(json); } }
+    return prefix + b64url(bytes);
+  }
+  // 링크 전체, "#sync=…", 이동 코드 어느 쪽을 붙여 넣어도 읽는다.
+  async function unpackSync(input, codec) {
+    let s = String(input || '').trim(); const k = s.indexOf('sync='); if (k >= 0) s = s.slice(k + 5);
+    s = s.replace(/[^A-Za-z0-9_-]/g, '');
+    if (s.length < 3 || (s[0] !== 'p' && s[0] !== 'z')) throw new Error('이동 코드가 올바르지 않습니다.');
+    let bytes; try { bytes = unb64url(s.slice(1)); if (s[0] === 'z') bytes = await pipeBytes(bytes, new DecompressionStream('deflate-raw')); } catch (e) { throw new Error('이동 코드를 읽을 수 없습니다(복사가 잘렸을 수 있습니다).'); }
+    let o; try { o = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { throw new Error('이동 코드를 읽을 수 없습니다.'); }
+    if (!o || o.v !== 1 || !Array.isArray(o.a) || !Array.isArray(o.u)) throw new Error('이 앱이 만든 이동 코드가 아닙니다.');
+    if (o.k && (!codec || codec.fp !== o.k)) throw new Error('두 기기의 문제 은행 버전이 다릅니다. 이 페이지를 새로고침(Ctrl+Shift+R)해서 최신으로 연 뒤 다시 시도하세요.');
+    const base = o.k ? codec.list.length : 0, attempts = []; let t = o.t0;
+    for (let i = 0; i + 2 < o.a.length; i += 3) {
+      const ix = o.a[i], f = o.a[i + 1]; t += o.a[i + 2];
+      let uid, cat;
+      if (o.k && ix < base) { uid = codec.list[ix]; cat = codec.cat(uid); }
+      else { const u = o.u[ix - base]; if (!u) throw new Error('이동 코드가 손상되었습니다.'); uid = u[0]; cat = o.c[u[1]]; }
+      attempts.push({ t: t, uid: uid, cat: cat, ok: (f & 1) === 1, mode: o.m[f >> 1] || '' });
+    }
+    const rounds = []; for (let i = 0; i + 3 < (o.r || []).length; i += 4) rounds.push({ t: o.r[i], mode: o.m[o.r[i + 1]] || '', n: o.r[i + 2], ok: o.r[i + 3], cats: [] });
+    return { attempts, rounds };
+  }
+
   /* ================= 내보내기 형식 ================= */
   // 줄 하나에 풀이 하나를 적는다 → git 에 올려도 추가된 줄만 보이고 충돌이 적다.
   function toJSONText(data) {
@@ -199,6 +301,7 @@
 
   const api = {
     MASTER_STREAK, attemptKey, roundKey, applyAttempt, rebuildItems, mergeAttempts, mergeRounds, summarize, topMissed, reviewPriority, pickReview, toJSONText, parseExport,
+    weakCats, weakQuotas, dayKey, dailyStats, streakDays, packSync, unpackSync,
     init, kind: () => kind, allData, record, recordRound, importData, clearAll, exportText, exportSQLite
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.QuizDB = api;

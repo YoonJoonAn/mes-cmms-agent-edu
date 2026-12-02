@@ -886,11 +886,24 @@
     }
   }
   let UID_MAP = null;
+  /* ---- 기기 간 이동용 번호표 ---- */
+  let UID_LIST = null, UID_CAT = null, UID_FP = '';
+  function buildUidTable() {
+    if (UID_LIST) return;
+    UID_CAT = new Map();
+    Object.keys(IDS).forEach(c => IDS[c].forEach(id => { const k = uidOf(id); if (!UID_CAT.has(k)) UID_CAT.set(k, c); }));
+    UID_LIST = Array.from(UID_CAT.keys()).sort();
+    let h = 0x811c9dc5; const txt = UID_LIST.join('\n');
+    for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    UID_FP = h.toString(36) + UID_LIST.length.toString(36);
+  }
+  function uidCodec() { buildUidTable(); return { fp: UID_FP, list: UID_LIST, cat: u => UID_CAT.get(u) }; }
+
   function fromUid(u) {
     if (!UID_MAP) { UID_MAP = new Map(); allIds().forEach(id => { const k = uidOf(id); if (!UID_MAP.has(k)) UID_MAP.set(k, id); }); }
     return UID_MAP.get(u) || null; // 문제 은행에서 사라진 문제면 null
   }
 
-  const api = { CATS, ISA_CATS, BANK_GROUPS, build, ids, allIds, draw, stats, uid: uidOf, fromUid, data: { LEVEL, MOM, STMT, FLOW, ROLE, HIER, SCEN, PART_TITLE, CALC: CALC_ALL, TSETS } };
+  const api = { CATS, ISA_CATS, BANK_GROUPS, build, ids, allIds, draw, stats, uid: uidOf, fromUid, uidCodec, data: { LEVEL, MOM, STMT, FLOW, ROLE, HIER, SCEN, PART_TITLE, CALC: CALC_ALL, TSETS } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.QuizBank = api;
 })(typeof self !== 'undefined' ? self : this);

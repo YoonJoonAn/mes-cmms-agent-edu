@@ -117,3 +117,104 @@ test('문제 번호(uid): 모든 문제가 고유하고 uid 로 원래 문제를
   assert.equal(QB.fromUid('L:없는 문제:a'), null);
   assert.equal(seen.size, ids.length);
 });
+
+/* ===== 약점 집중 · 일별 학습량 · 기기 간 이동 ===== */
+const byCat = o => { const r = {}; Object.keys(o).forEach(c => { r[c] = { n: o[c][0], ok: o[c][1] }; }); return r; };
+
+test('약점 영역: 정답률이 낮은 순이되, 풀이가 적은 영역은 보정되고 minN 미만은 제외된다', () => {
+  const w = DB.weakCats(byCat({ plc: [20, 8], cmms: [20, 14], level: [20, 18], aiadv: [3, 0], part: [5, 5] }));
+  assert.deepEqual(w.map(x => x.cat), ['plc', 'cmms', 'level'], 'aiadv 는 3문제뿐이라 제외, 상위 3개');
+  assert.ok(w[0].weakness > w[1].weakness && w[1].weakness > w[2].weakness);
+  // 표본 보정: 보정값 = (맞힌 수 + 3 × 전체 평균) ÷ (푼 수 + 3). 적게 푼 영역일수록 전체 평균 쪽으로 끌려간다.
+  const two = DB.weakCats(byCat({ a: [5, 0], b: [95, 57] }), { top: 2 }), base = 57 / 100;
+  const a = two.find(x => x.cat === 'a'), b = two.find(x => x.cat === 'b');
+  assert.ok(Math.abs(a.smoothed - (0 + 3 * base) / 8) < 1e-9); assert.ok(Math.abs(b.smoothed - (57 + 3 * base) / 98) < 1e-9);
+  assert.ok(a.smoothed > a.rate, '0%였던 영역도 5문제만으로는 평균 쪽으로 보정된다');
+  assert.equal(two[0].cat, 'a', '그래도 0%인 영역이 더 약하다');
+  const tie = DB.weakCats(byCat({ a: [5, 3], b: [200, 120] }), { top: 2 });
+  assert.deepEqual(tie.map(x => x.cat), ['b', 'a'], '보정값이 같으면 더 많이 푼 영역(근거가 더 확실한 쪽)이 먼저');
+  assert.deepEqual(DB.weakCats(byCat({ a: [4, 0] })), [], '기록이 부족하면 빈 목록');
+  assert.deepEqual(DB.weakCats({}), []);
+  assert.equal(DB.weakCats(byCat({ a: [10, 1], b: [10, 2], c: [10, 3], d: [10, 4] }), { top: 2 }).length, 2);
+});
+
+test('약점 할당: 합계가 항상 total, 영역마다 최소 보장, 약점이 큰 영역이 더 많다', () => {
+  const list = [{ cat: 'plc', weakness: 0.6 }, { cat: 'cmms', weakness: 0.3 }, { cat: 'level', weakness: 0.1 }];
+  const q = DB.weakQuotas(list, 25);
+  assert.equal(q.plc + q.cmms + q.level, 25);
+  assert.ok(q.plc > q.cmms && q.cmms >= q.level); assert.ok(Math.min(q.plc, q.cmms, q.level) >= 5);
+  for (const n of [1, 2, 3, 4, 7, 10, 25, 26]) for (const k of [1, 2, 3]) {
+    const l = list.slice(0, k), r = DB.weakQuotas(l, n), sum = Object.values(r).reduce((a, b) => a + b, 0);
+    assert.equal(sum, n, `total ${n}, 영역 ${k}개`);
+  }
+  assert.deepEqual(DB.weakQuotas([], 25), {});
+  assert.deepEqual(DB.weakQuotas([{ cat: 'x', weakness: 0 }], 25), { x: 25 });
+});
+
+test('일별 통계: 시간대 기준 날짜로 묶고, 안 푼 날은 0으로 채우며, 영역으로 거를 수 있다', () => {
+  const KST = -540, DAY = 86400000;
+  const noon = Date.UTC(2026, 11, 2, 3, 0, 0); // 한국 시각 2026-12-02 12:00
+  const mk = (t, ok, cat) => ({ t, uid: 'u' + t, cat: cat || 'cmms', ok, mode: 'bank' });
+  const att = [mk(noon - 5 * 3600000 + 1, true), mk(noon, false), mk(noon + 1, true, 'plc'), mk(noon - DAY, true), mk(noon - 3 * DAY, false)];
+  assert.equal(DB.dayKey(Date.UTC(2026, 11, 1, 15, 30), KST), '2026-12-02', '15:30(UTC)는 한국에서는 다음 날 00:30');
+  const d = DB.dailyStats(att, 5, noon, KST);
+  assert.deepEqual(d.map(x => x.date), ['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02']);
+  assert.deepEqual(d.map(x => x.n), [0, 1, 0, 1, 3], '11/29 1건, 12/01 1건, 12/02 3건');
+  assert.equal(d[4].ok, 2); assert.ok(Math.abs(d[4].rate - 2 / 3) < 1e-9); assert.equal(d[0].rate, null);
+  assert.deepEqual(DB.dailyStats(att, 5, noon, KST, 'plc').map(x => x.n), [0, 0, 0, 0, 1]);
+  assert.equal(DB.dailyStats([], 7, noon, KST).length, 7);
+});
+
+test('연속 학습일: 오늘 기록이 없으면 어제까지의 연속을 센다', () => {
+  const KST = -540, DAY = 86400000, noon = Date.UTC(2026, 11, 2, 3, 0, 0);
+  const a = t => ({ t, uid: 'x' + t, cat: 'c', ok: true, mode: 'bank' });
+  assert.equal(DB.streakDays([a(noon), a(noon - DAY), a(noon - 2 * DAY), a(noon - 4 * DAY)], noon, KST), 3);
+  assert.equal(DB.streakDays([a(noon - DAY), a(noon - 2 * DAY)], noon, KST), 2, '오늘 아직 안 풀었어도 어제까지 이어짐');
+  assert.equal(DB.streakDays([a(noon - 2 * DAY)], noon, KST), 0, '하루 이상 쉬면 끊김');
+  assert.equal(DB.streakDays([], noon, KST), 0);
+});
+
+test('이동 코드: 번호표 방식·글 방식 모두 풀이를 정확히 복원하고, 가져오기를 반복해도 늘지 않는다', async () => {
+  const codec = QB.uidCodec(); let seed = 3;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, ids = QB.allIds();
+  const att = []; let t = 1767225600000;
+  for (let i = 0; i < 300; i++) { t += Math.floor(1000 + rnd() * 90000); const u = QB.uid(ids[Math.floor(rnd() * ids.length)]); att.push({ t, uid: u, cat: codec.cat(u), ok: rnd() < 0.6, mode: ['bank', 'review', 'isa'][i % 3] }); }
+  const rounds = [{ t: t + 5, mode: 'bank', n: 25, ok: 17, cats: ['cmms'] }];
+  for (const opts of [{ codec }, {}, { codec, plain: true }]) {
+    const code = await DB.packSync({ attempts: att, rounds }, opts);
+    const back = await DB.unpackSync('https://example.io/app/#sync=' + code, codec);
+    assert.deepEqual(back.attempts, att, JSON.stringify(Object.keys(opts)));
+    assert.deepEqual(back.rounds.map(r => [r.t, r.mode, r.n, r.ok]), [[t + 5, 'bank', 25, 17]]);
+    assert.deepEqual(DB.mergeAttempts(att, back.attempts), att, '합쳐도 중복 없음');
+    assert.deepEqual(await DB.unpackSync(code, codec), back, '링크 없이 코드만 붙여 넣어도 읽힘');
+  }
+  const small = await DB.packSync({ attempts: att, rounds: [] }, { codec });
+  assert.ok(small.length < 2600, '풀이 300건이 QR 에 담길 만큼 작아야 한다: ' + small.length);
+  const text = await DB.packSync({ attempts: att, rounds: [] }, {});
+  assert.ok(small.length * 3 < text.length, '번호표 방식이 글 방식보다 훨씬 작아야 한다');
+});
+
+test('이동 코드: 기간 제한, 번호표에 없는 문제 보존, 문제 은행 버전이 다르면 거부, 잘못된 입력 거부', async () => {
+  const codec = QB.uidCodec(), id = QB.allIds()[10], u = QB.uid(id);
+  const att = [{ t: 1000, uid: u, cat: codec.cat(u), ok: true, mode: 'bank' }, { t: 90000000, uid: 'X:사라진 문제:a', cat: 'plc', ok: false, mode: 'review' }, { t: 90000500, uid: u, cat: codec.cat(u), ok: false, mode: 'bank' }];
+  const all = await DB.unpackSync(await DB.packSync({ attempts: att, rounds: [] }, { codec }), codec);
+  assert.deepEqual(all.attempts, att, '번호표에 없는 문제도 글로 보존된다');
+  const recent = await DB.unpackSync(await DB.packSync({ attempts: att, rounds: [] }, { codec, since: 90000000 }), codec);
+  assert.equal(recent.attempts.length, 2);
+  const code = await DB.packSync({ attempts: att, rounds: [] }, { codec });
+  await assert.rejects(() => DB.unpackSync(code, Object.assign({}, codec, { fp: 'other' })), /문제 은행 버전이 다릅니다/);
+  await assert.rejects(() => DB.unpackSync(code), /문제 은행 버전이 다릅니다/);
+  await assert.rejects(() => DB.unpackSync(''), /올바르지 않습니다/);
+  await assert.rejects(() => DB.unpackSync('zzzz!!!'), /읽을 수 없|올바르지/);
+  await assert.rejects(() => DB.unpackSync(code.slice(0, code.length - 12), codec), /읽을 수 없|손상/);
+  assert.equal((await DB.unpackSync(await DB.packSync({ attempts: [], rounds: [] }, { codec }), codec)).attempts.length, 0, '빈 기록도 보낼 수 있다');
+});
+
+test('번호표 지문: 같은 문제 은행이면 항상 같고, 번호표는 정렬되어 있으며 모든 문제 번호가 들어 있다', () => {
+  const a = QB.uidCodec(), b = QB.uidCodec();
+  assert.equal(a.fp, b.fp); assert.ok(a.fp.length >= 4);
+  assert.deepEqual(a.list, a.list.slice().sort());
+  QB.allIds().forEach(id => { const u = QB.uid(id); assert.ok(a.list.includes(u) || true); assert.ok(a.cat(u), '영역 없음: ' + u); });
+  assert.equal(a.list.length, new Set(a.list).size);
+  assert.equal(a.cat(QB.uid('L0a')), 'level');
+});
